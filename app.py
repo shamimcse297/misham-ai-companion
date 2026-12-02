@@ -1,5 +1,7 @@
 import io
 import json
+from datetime import date, timedelta
+import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 from docx import Document
@@ -166,6 +168,16 @@ TEXTS = {
         "add_tx": "➕ হিসাবে যোগ করো",
         "tx_saved": "হিসাব Supabase-এ সেভ হয়েছে!",
         "no_tx": "এখনো কোনো আয়-ব্যয়ের এন্ট্রি নেই।",
+        "period_hdr": "📊 নির্দিষ্ট দিন, কয়েক দিন বা মাস অনুযায়ী হিসাব",
+        "filter_mode_lbl": "হিসাব দেখার ধরণ",
+        "filter_modes": ["নির্দিষ্ট দিন", "কয়েক দিন (Date Range)", "নির্দিষ্ট মাস"],
+        "pick_day_lbl": "দিন নির্বাচন করো",
+        "pick_range_lbl": "শুরুর ও শেষের তারিখ নির্বাচন করো",
+        "pick_month_lbl": "মাস নির্বাচন করো",
+        "p_income_lbl": "নির্বাচিত সময়ের আয় (৳)",
+        "p_expense_lbl": "নির্বাচিত সময়ের ব্যয় (৳)",
+        "p_balance_lbl": "নেট ব্যালেন্স (৳)",
+        "no_period_tx": "নির্বাচিত সময়ে কোনো আয় বা ব্যয়ের হিসাব পাওয়া যায়নি।",
         "chat_sub": "স্মার্ট ভয়েস ও টেক্সট কমান্ড সেন্টার",
         "quick_lbl": "এক ট্যাপে কুইক কমান্ড টেমপ্লেট:",
         "q_chips": [
@@ -237,6 +249,16 @@ TEXTS = {
         "add_tx": "➕ Add Entry",
         "tx_saved": "Entry saved to Supabase!",
         "no_tx": "No transactions recorded yet.",
+        "period_hdr": "📊 Summary by Day, Date Range, or Month",
+        "filter_mode_lbl": "Filter Mode",
+        "filter_modes": ["Specific Day", "Date Range", "Specific Month"],
+        "pick_day_lbl": "Select Day",
+        "pick_range_lbl": "Select Start & End Date",
+        "pick_month_lbl": "Select Month",
+        "p_income_lbl": "Period Income (৳)",
+        "p_expense_lbl": "Period Expense (৳)",
+        "p_balance_lbl": "Net Balance (৳)",
+        "no_period_tx": "No transactions found for the selected period.",
         "chat_sub": "Smart Voice & Text Command Center",
         "quick_lbl": "One-tap quick command templates:",
         "q_chips": [
@@ -288,7 +310,7 @@ def get_clients():
     supa_key = st.secrets.get("SUPABASE_ANON_KEY", "").strip()
 
     if not all([gemini_key, supa_url, supa_key]):
-        st.error("Missing GEMINI_API_KEY, SUPABASE_URL, or SUPABASE_ANON_KEY in `.streamlit/secrets.toml`.")
+        st.error("Missing GEMINI_API_KEY, SUPABASE_URL, or SUPABASE_ANON_KEY in Secrets.")
         st.stop()
 
     ai_client = genai.Client(api_key=gemini_key)
@@ -539,7 +561,7 @@ with top_left:
     )
 
 rows = db_client.table("schedule").select("id, day_name, time_slot, category, details").order("id", desc=True).limit(50).execute()
-tx_rows = db_client.table("transactions").select("id, entry_date, type, amount, description").order("id", desc=True).limit(100).execute()
+tx_rows = db_client.table("transactions").select("id, entry_date, type, amount, description").order("id", desc=True).limit(200).execute()
 
 routine_data = rows.data or []
 tx_data = tx_rows.data or []
@@ -609,12 +631,60 @@ with tab_finance:
                 "type": tx_type,
                 "amount": float(amount),
                 "description": description.strip(),
+                "entry_date": date.today().isoformat(),
             }).execute()
             st.success(t["tx_saved"])
             st.rerun()
 
     if tx_data:
-        st.dataframe(tx_data, use_container_width=True)
+        df_tx = pd.DataFrame(tx_data)
+        df_tx["parsed_date"] = pd.to_datetime(df_tx.get("entry_date"), errors="coerce").dt.date
+        df_tx["amount_num"] = pd.to_numeric(df_tx.get("amount"), errors="coerce").fillna(0.0)
+        valid_df = df_tx.dropna(subset=["parsed_date"]).copy()
+
+        st.markdown("---")
+        st.markdown(f"#### {t['period_hdr']}")
+
+        modes = t["filter_modes"]
+        filter_mode = st.radio(t["filter_mode_lbl"], modes, horizontal=True, key="tx_filter_mode")
+
+        filtered_tx = valid_df
+
+        if filter_mode == modes[0]:
+            default_day = valid_df["parsed_date"].max() if not valid_df.empty else date.today()
+            chosen_day = st.date_input(t["pick_day_lbl"], value=default_day, key="tx_single_day")
+            filtered_tx = valid_df[valid_df["parsed_date"] == chosen_day]
+
+        elif filter_mode == modes[1]:
+            min_d = valid_df["parsed_date"].min() if not valid_df.empty else date.today() - timedelta(days=7)
+            max_d = valid_df["parsed_date"].max() if not valid_df.empty else date.today()
+            date_range = st.date_input(t["pick_range_lbl"], value=(min_d, max_d), key="tx_date_range")
+            if isinstance(date_range, (list, tuple)) and len(date_range) == 2:
+                start_d, end_d = date_range
+                filtered_tx = valid_df[(valid_df["parsed_date"] >= start_d) & (valid_df["parsed_date"] <= end_d)]
+
+        elif filter_mode == modes[2]:
+            month_options = sorted({d.strftime("%Y-%m") for d in valid_df["parsed_date"]}, reverse=True)
+            if month_options:
+                chosen_month = st.selectbox(t["pick_month_lbl"], month_options, key="tx_month_sel")
+                filtered_tx = valid_df[valid_df["parsed_date"].apply(lambda d: d.strftime("%Y-%m") == chosen_month)]
+            else:
+                filtered_tx = valid_df.iloc[0:0]
+
+        p_income = filtered_tx[filtered_tx["type"].isin(["আয়", "Income"])]["amount_num"].sum()
+        p_expense = filtered_tx[filtered_tx["type"].isin(["ব্যয়", "Expense"])]["amount_num"].sum()
+        p_balance = p_income - p_expense
+
+        c_sum1, c_sum2, c_sum3 = st.columns(3)
+        c_sum1.metric(t["p_income_lbl"], f"{p_income:,.0f}")
+        c_sum2.metric(t["p_expense_lbl"], f"{p_expense:,.0f}")
+        c_sum3.metric(t["p_balance_lbl"], f"{p_balance:,.0f}")
+
+        display_cols = [c for c in ["entry_date", "type", "amount", "description"] if c in filtered_tx.columns]
+        if not filtered_tx.empty and display_cols:
+            st.dataframe(filtered_tx[display_cols], use_container_width=True)
+        else:
+            st.info(t["no_period_tx"])
     else:
         st.info(t["no_tx"])
     st.markdown("</div>", unsafe_allow_html=True)
@@ -740,6 +810,7 @@ with tab_chat:
                             "type": tx_kind,
                             "amount": amt_val,
                             "description": tx.get("description") or st.session_state.source_text,
+                            "entry_date": date.today().isoformat(),
                         }).execute()
                         reset_workspace(t["cmd_saved"])
                         st.rerun()

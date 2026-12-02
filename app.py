@@ -1,9 +1,9 @@
 import io
 import json
+import urllib.parse
 from datetime import date, timedelta
 import pandas as pd
 import streamlit as st
-import streamlit.components.v1 as components
 from docx import Document
 from google import genai
 from google.genai import types
@@ -171,6 +171,19 @@ st.markdown(
         color: #fda4af;
     }
 
+    .user-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(30, 41, 59, 0.72);
+        border: 1px solid rgba(125, 211, 252, 0.26);
+        color: #e2e8f0;
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+
     .stButton > button, .stDownloadButton > button {
         min-height: 44px;
         border-radius: 12px !important;
@@ -200,8 +213,7 @@ st.markdown(
 )
 
 
-def style_switch_buttons(active_index: int, accent_bg: str, accent_border: str, accent_text: str, inactive_bg: str = "rgba(30, 41, 59, 0.55)"):
-    """Makes the active switch button match the card/theme palette while keeping the inactive button muted."""
+def style_switch_buttons(active_index: int, accent_bg: str, accent_border: str, accent_text: str):
     btn_num = active_index + 1
     st.markdown(
         f"""
@@ -222,6 +234,20 @@ TEXTS = {
     "বাংলা": {
         "title": "⚡ Misham : My AI Companion",
         "subtitle": "ফোনে দ্রুত ভয়েস বা টেক্সট কমান্ডে রুটিন, আয়-ব্যয়, প্রশ্ন তৈরি ও স্মার্ট AI সঙ্গী",
+        "auth_card_title": "🔐 অ্যাকাউন্টে প্রবেশ করুন বা নতুন ইউজার খুলুন",
+        "login_tab": "লগইন",
+        "signup_tab": "নতুন ইউজার তৈরি",
+        "name_lbl": "আপনার নাম",
+        "name_ph": "যেমন: শামীম চৌধুরী",
+        "email_lbl": "ইমেইল ঠিকানা",
+        "email_ph": "example@email.com",
+        "pass_lbl": "পাসওয়ার্ড",
+        "pass_ph": "অন্তত ৬ অক্ষরের পাসওয়ার্ড",
+        "login_btn": "🚀 লগইন করুন",
+        "signup_btn": "✨ নতুন অ্যাকাউন্ট তৈরি করুন",
+        "logout_btn": "লগআউট",
+        "auth_missing": "অনুগ্রহ করে প্রয়োজনীয় সব তথ্য সঠিকভাবে পূরণ করুন।",
+        "signup_success": "অ্যাকাউন্ট তৈরি হয়েছে! ইমেইল ভেরিফিকেশন চাইলে কনফার্ম করে লগইন করুন, অথবা সরাসরি লগইন করুন।",
         "tabs": ["🗓️ রুটিন", "💰 আয়-ব্যয়", "🎙️ ভয়েস ও AI", "📝 প্রশ্ন তৈরি"],
         "summary_card_title": "💳 আয় ও ব্যয় সামারি",
         "daily_btn": "দৈনিক",
@@ -286,7 +312,8 @@ TEXTS = {
         "save_btn": "✅ সেভ করো",
         "cancel_btn": "বাতিল",
         "cmd_saved": "সফলভাবে Supabase-এ সেভ হয়েছে! এখন নতুন কমান্ড বা ভয়েস দিতে পারো।",
-        "speak_label": "🔊 উত্তর শুনুন",
+        "speak_btn": "🔊 ভয়েস আউটপুট তৈরি করো",
+        "speak_caption": "নিচের প্লেয়ার থেকে AI-এর উত্তর শুনতে পারো (দীর্ঘ উত্তরের প্রথম অংশ অডিওতে রূপান্তর হয়):",
         "fresh_btn": "🧹 ফ্রেশ করো",
         "q_sub": "ফাইল থেকে প্রশ্নপত্র তৈরি (PDF / ছবি / Word)",
         "upload_lbl": "ফাইল আপলোড করো (PDF, JPG, PNG, WEBP, DOCX)",
@@ -307,6 +334,20 @@ TEXTS = {
     "English": {
         "title": "⚡ Misham : My AI Companion",
         "subtitle": "Mobile-ready voice & text commands for routine, finance, questions & AI help",
+        "auth_card_title": "🔐 Sign In or Create a New User Account",
+        "login_tab": "Login",
+        "signup_tab": "Create New User",
+        "name_lbl": "Full Name",
+        "name_ph": "e.g., Shamim Chowdhury",
+        "email_lbl": "Email Address",
+        "email_ph": "example@email.com",
+        "pass_lbl": "Password",
+        "pass_ph": "At least 6 characters",
+        "login_btn": "🚀 Login",
+        "signup_btn": "✨ Create Account",
+        "logout_btn": "Logout",
+        "auth_missing": "Please fill in all required fields.",
+        "signup_success": "Account created! Check your email if confirmation is enabled, or login right away.",
         "tabs": ["🗓️ Routine", "💰 Finance", "🎙️ Voice & AI", "📝 Questions"],
         "summary_card_title": "💳 Income & Expense Summary",
         "daily_btn": "Daily",
@@ -371,7 +412,8 @@ TEXTS = {
         "save_btn": "✅ Confirm & Save",
         "cancel_btn": "Cancel",
         "cmd_saved": "Saved to Supabase successfully! Ready for a fresh voice or command.",
-        "speak_label": "🔊 Listen",
+        "speak_btn": "🔊 Generate Voice Output",
+        "speak_caption": "Listen to the AI reply using the audio player below (first part is spoken for long replies):",
         "fresh_btn": "🧹 Fresh Start",
         "q_sub": "Generate Questions from File (PDF / Image / Word)",
         "upload_lbl": "Upload a file (PDF, JPG, PNG, WEBP, DOCX)",
@@ -403,6 +445,14 @@ def get_clients():
 
     ai_client = genai.Client(api_key=gemini_key)
     db_client = create_client(supa_url, supa_key)
+
+    session = st.session_state.get("auth_session")
+    if session and session.get("access_token") and session.get("refresh_token"):
+        try:
+            db_client.auth.set_session(session["access_token"], session["refresh_token"])
+        except Exception:
+            pass
+
     return ai_client, db_client
 
 
@@ -469,9 +519,23 @@ def compute_finance_totals(tx_data: list[dict]) -> dict:
     }
 
 
-def build_db_context(db_client) -> str:
-    tx_res = db_client.table("transactions").select("entry_date, type, amount, description").order("id", desc=True).limit(300).execute()
-    sch_res = db_client.table("schedule").select("day_name, time_slot, category, details").order("id", desc=True).limit(100).execute()
+def build_db_context(db_client, user_id: str) -> str:
+    tx_res = (
+        db_client.table("transactions")
+        .select("entry_date, type, amount, description")
+        .eq("user_id", user_id)
+        .order("id", desc=True)
+        .limit(300)
+        .execute()
+    )
+    sch_res = (
+        db_client.table("schedule")
+        .select("day_name, time_slot, category, details")
+        .eq("user_id", user_id)
+        .order("id", desc=True)
+        .limit(100)
+        .execute()
+    )
 
     tx_list = tx_res.data or []
     sch_list = sch_res.data or []
@@ -660,48 +724,35 @@ def text_to_action_or_chat(ai_client, user_text: str, lang_hint: str, db_context
     return {"transcript": user_text, "intent": "chat", "reply": f"AI error: {last_error}"}
 
 
+def build_tts_audio_url(text_to_speak: str, lang_code: str = "bn") -> str:
+    cleaned = " ".join((text_to_speak or "").replace("*", "").replace("#", "").split())
+    snippet = cleaned[:260]
+    encoded_q = urllib.parse.quote(snippet)
+    return f"[https://translate.google.com/translate_tts?ie=UTF-8&q=](https://translate.google.com/translate_tts?ie=UTF-8&q=){encoded_q}&tl={lang_code}&client=tw-ob"
+
+
 def reset_workspace(success_msg: str = ""):
     st.session_state.source_text = ""
     st.session_state.is_editing_text = False
     st.session_state.pending_action = None
     st.session_state.last_ai_reply = ""
+    st.session_state.tts_audio_url = ""
     st.session_state.voice_key += 1
     st.session_state.text_key += 1
     st.session_state.flash_success = success_msg
 
 
-def speak_text_widget(text_to_speak: str, btn_label: str, lang_code: str = "bn-BD"):
-    safe_text = json.dumps(text_to_speak)
-    safe_btn = json.dumps(btn_label)
-    html_code = f"""
-    <button onclick="speakNow()" style="padding:10px 18px;border-radius:12px;border:1px solid rgba(125,211,252,0.45);cursor:pointer;background:rgba(56,189,248,0.16);color:#e0f2fe;font-weight:700;font-size:14px;">
-        <span id="btnLbl"></span>
-    </button>
-    <script>
-    document.getElementById("btnLbl").innerText = {safe_btn};
-    function speakNow() {{
-        if (!('speechSynthesis' in window)) {{
-            alert('Speech synthesis not supported in this browser.');
-            return;
-        }}
-        window.speechSynthesis.cancel();
-        const msg = new SpeechSynthesisUtterance({safe_text});
-        msg.lang = "{lang_code}";
-        msg.rate = 1.0;
-        window.speechSynthesis.speak(msg);
-    }}
-    </script>
-    """
-    components.html(html_code, height=52)
-
-
 for key, default_val in {
     "selected_lang": "বাংলা",
     "home_period": "daily",
+    "auth_mode": "login",
+    "auth_session": None,
+    "current_user": None,
     "source_text": "",
     "is_editing_text": False,
     "pending_action": None,
     "last_ai_reply": "",
+    "tts_audio_url": "",
     "voice_key": 0,
     "text_key": 0,
     "flash_success": "",
@@ -734,7 +785,7 @@ with top_right:
 
 selected_lang = st.session_state.selected_lang
 t = TEXTS[selected_lang]
-tts_lang = "bn-BD" if selected_lang == "বাংলা" else "en-US"
+tts_lang_code = "bn" if selected_lang == "বাংলা" else "en"
 
 with top_left:
     st.markdown(
@@ -747,8 +798,132 @@ with top_left:
         unsafe_allow_html=True,
     )
 
-rows = db_client.table("schedule").select("id, day_name, time_slot, category, details").order("id", desc=True).limit(50).execute()
-tx_rows = db_client.table("transactions").select("id, entry_date, type, amount, description").order("id", desc=True).limit(200).execute()
+current_user = st.session_state.current_user
+if not current_user:
+    st.markdown('<div class="glass-card"><span class="badge-pill">USER ACCESS</span>', unsafe_allow_html=True)
+    st.subheader(t["auth_card_title"])
+
+    mode_c1, mode_c2 = st.columns(2)
+    with mode_c1:
+        if st.button(t["login_tab"], use_container_width=True, key="auth_mode_login"):
+            st.session_state.auth_mode = "login"
+            st.rerun()
+    with mode_c2:
+        if st.button(t["signup_tab"], use_container_width=True, key="auth_mode_signup"):
+            st.session_state.auth_mode = "signup"
+            st.rerun()
+
+    is_signup = st.session_state.auth_mode == "signup"
+    style_switch_buttons(
+        active_index=1 if is_signup else 0,
+        accent_bg="rgba(56, 189, 248, 0.22)",
+        accent_border="rgba(125, 211, 252, 0.72)",
+        accent_text="#f0f9ff",
+    )
+
+    if is_signup:
+        with st.form("signup_form"):
+            full_name = st.text_input(t["name_lbl"], placeholder=t["name_ph"])
+            email_val = st.text_input(t["email_lbl"], placeholder=t["email_ph"])
+            pass_val = st.text_input(t["pass_lbl"], type="password", placeholder=t["pass_ph"])
+            submitted_signup = st.form_submit_button(t["signup_btn"], type="primary", use_container_width=True)
+
+            if submitted_signup:
+                if not full_name.strip() or not email_val.strip() or len(pass_val) < 6:
+                    st.warning(t["auth_missing"])
+                else:
+                    try:
+                        auth_resp = db_client.auth.sign_up({
+                            "email": email_val.strip(),
+                            "password": pass_val,
+                            "options": {"data": {"full_name": full_name.strip()}},
+                        })
+                        if auth_resp.session and auth_resp.user:
+                            meta_name = (auth_resp.user.user_metadata or {}).get("full_name") or full_name.strip()
+                            st.session_state.auth_session = {
+                                "access_token": auth_resp.session.access_token,
+                                "refresh_token": auth_resp.session.refresh_token,
+                            }
+                            st.session_state.current_user = {
+                                "id": auth_resp.user.id,
+                                "email": auth_resp.user.email,
+                                "name": meta_name,
+                            }
+                            st.rerun()
+                        else:
+                            st.success(t["signup_success"])
+                            st.session_state.auth_mode = "login"
+                    except Exception as exc:
+                        st.error(f"Sign up error: {exc}")
+    else:
+        with st.form("login_form"):
+            email_val = st.text_input(t["email_lbl"], placeholder=t["email_ph"])
+            pass_val = st.text_input(t["pass_lbl"], type="password", placeholder=t["pass_ph"])
+            submitted_login = st.form_submit_button(t["login_btn"], type="primary", use_container_width=True)
+
+            if submitted_login:
+                if not email_val.strip() or not pass_val:
+                    st.warning(t["auth_missing"])
+                else:
+                    try:
+                        auth_resp = db_client.auth.sign_in_with_password({
+                            "email": email_val.strip(),
+                            "password": pass_val,
+                        })
+                        if auth_resp.session and auth_resp.user:
+                            meta_name = (auth_resp.user.user_metadata or {}).get("full_name") or auth_resp.user.email
+                            st.session_state.auth_session = {
+                                "access_token": auth_resp.session.access_token,
+                                "refresh_token": auth_resp.session.refresh_token,
+                            }
+                            st.session_state.current_user = {
+                                "id": auth_resp.user.id,
+                                "email": auth_resp.user.email,
+                                "name": meta_name,
+                            }
+                            st.rerun()
+                    except Exception as exc:
+                        st.error(f"Login error: {exc}")
+
+    st.markdown("</div>", unsafe_allow_html=True)
+    st.stop()
+
+user_id = current_user["id"]
+user_display_name = current_user.get("name") or current_user.get("email")
+
+u_col1, u_col2 = st.columns([3.8, 1.2])
+with u_col1:
+    st.markdown(
+        f'<div class="user-chip">👤 {user_display_name} · <span style="color:#94a3b8;font-weight:400;">{current_user.get("email", "")}</span></div>',
+        unsafe_allow_html=True,
+    )
+with u_col2:
+    if st.button(t["logout_btn"], use_container_width=True, key="logout_user_btn"):
+        try:
+            db_client.auth.sign_out()
+        except Exception:
+            pass
+        st.session_state.auth_session = None
+        st.session_state.current_user = None
+        reset_workspace()
+        st.rerun()
+
+rows = (
+    db_client.table("schedule")
+    .select("id, day_name, time_slot, category, details")
+    .eq("user_id", user_id)
+    .order("id", desc=True)
+    .limit(50)
+    .execute()
+)
+tx_rows = (
+    db_client.table("transactions")
+    .select("id, entry_date, type, amount, description")
+    .eq("user_id", user_id)
+    .order("id", desc=True)
+    .limit(200)
+    .execute()
+)
 
 routine_data = rows.data or []
 tx_data = tx_rows.data or []
@@ -823,6 +998,7 @@ with tab_routine:
 
         if submitted and time_slot.strip() and details.strip():
             db_client.table("schedule").insert({
+                "user_id": user_id,
                 "day_name": day_name,
                 "time_slot": time_slot.strip(),
                 "category": category,
@@ -849,6 +1025,7 @@ with tab_finance:
 
         if tx_submitted and description.strip():
             db_client.table("transactions").insert({
+                "user_id": user_id,
                 "type": tx_type,
                 "amount": float(amount),
                 "description": description.strip(),
@@ -924,10 +1101,11 @@ with tab_chat:
     for idx, (chip_title, chip_cmd) in enumerate(t["q_chips"]):
         if chip_cols[idx].button(chip_title, use_container_width=True, key=f"qchip_{idx}"):
             with st.spinner(t["text_processing"]):
-                db_ctx = build_db_context(db_client)
+                db_ctx = build_db_context(db_client, user_id)
                 res = text_to_action_or_chat(ai_client, chip_cmd, t["ai_lang_hint"], db_ctx)
             st.session_state.source_text = res.get("transcript", chip_cmd)
             st.session_state.is_editing_text = False
+            st.session_state.tts_audio_url = ""
             if res.get("intent") in ("add_schedule", "add_transaction"):
                 st.session_state.pending_action = res
                 st.session_state.last_ai_reply = ""
@@ -946,12 +1124,13 @@ with tab_chat:
                 st.warning(t["no_audio"])
             else:
                 with st.spinner(t["voice_processing"]):
-                    db_ctx = build_db_context(db_client)
+                    db_ctx = build_db_context(db_client, user_id)
                     audio_bytes = audio_val.getvalue()
                     mime = getattr(audio_val, "type", None) or "audio/wav"
                     res = voice_to_action_or_chat(ai_client, audio_bytes, mime, t["ai_lang_hint"], db_ctx)
                 st.session_state.source_text = res.get("transcript", "")
                 st.session_state.is_editing_text = False
+                st.session_state.tts_audio_url = ""
                 if res.get("intent") in ("add_schedule", "add_transaction"):
                     st.session_state.pending_action = res
                     st.session_state.last_ai_reply = ""
@@ -973,10 +1152,11 @@ with tab_chat:
                 st.warning(t["empty_prompt"])
             else:
                 with st.spinner(t["text_processing"]):
-                    db_ctx = build_db_context(db_client)
+                    db_ctx = build_db_context(db_client, user_id)
                     res = text_to_action_or_chat(ai_client, typed_input.strip(), t["ai_lang_hint"], db_ctx)
                 st.session_state.source_text = res.get("transcript", typed_input.strip())
                 st.session_state.is_editing_text = False
+                st.session_state.tts_audio_url = ""
                 if res.get("intent") in ("add_schedule", "add_transaction"):
                     st.session_state.pending_action = res
                     st.session_state.last_ai_reply = ""
@@ -1015,6 +1195,7 @@ with tab_chat:
                 if intent == "add_schedule":
                     sch = pending.get("schedule", {})
                     db_client.table("schedule").insert({
+                        "user_id": user_id,
                         "day_name": sch.get("day_name") or t["days"][0],
                         "time_slot": sch.get("time_slot") or "নির্ধারিত সময়",
                         "category": sch.get("category") or "অন্যান্য",
@@ -1031,6 +1212,7 @@ with tab_chat:
                     if amt_val > 0:
                         tx_kind = tx.get("type") if tx.get("type") in ("ব্যয়", "আয়", "Expense", "Income") else "ব্যয়"
                         db_client.table("transactions").insert({
+                            "user_id": user_id,
                             "type": tx_kind,
                             "amount": amt_val,
                             "description": tx.get("description") or st.session_state.source_text,
@@ -1061,10 +1243,11 @@ with tab_chat:
             if st.button(t["reprocess_btn"], use_container_width=True, key="reprocess_edited_btn"):
                 if edited_val.strip():
                     with st.spinner(t["text_processing"]):
-                        db_ctx = build_db_context(db_client)
+                        db_ctx = build_db_context(db_client, user_id)
                         new_res = text_to_action_or_chat(ai_client, edited_val.strip(), t["ai_lang_hint"], db_ctx)
                     st.session_state.source_text = edited_val.strip()
                     st.session_state.is_editing_text = False
+                    st.session_state.tts_audio_url = ""
                     if new_res.get("intent") in ("add_schedule", "add_transaction"):
                         st.session_state.pending_action = new_res
                         st.session_state.last_ai_reply = ""
@@ -1078,26 +1261,35 @@ with tab_chat:
     if st.session_state.last_ai_reply:
         st.markdown('<div class="glass-card"><span class="badge-pill">AI RESPONSE</span>', unsafe_allow_html=True)
         st.markdown(st.session_state.last_ai_reply)
-        c_act1, c_act2 = st.columns([1.5, 1.5])
+
+        c_act1, c_act2, c_act3 = st.columns([1.4, 1.4, 1.4])
         with c_act1:
-            if st.session_state.source_text:
-                if st.button(t["edit_btn"], key="edit_chat_text_btn"):
-                    st.session_state.is_editing_text = True
-                    st.rerun()
+            if st.button(t["speak_btn"], use_container_width=True, key="gen_tts_btn"):
+                st.session_state.tts_audio_url = build_tts_audio_url(st.session_state.last_ai_reply, tts_lang_code)
+                st.rerun()
         with c_act2:
-            if st.button(t["fresh_btn"], key="fresh_after_reply_btn"):
+            if st.session_state.source_text and st.button(t["edit_btn"], use_container_width=True, key="edit_chat_text_btn"):
+                st.session_state.is_editing_text = True
+                st.rerun()
+        with c_act3:
+            if st.button(t["fresh_btn"], use_container_width=True, key="fresh_after_reply_btn"):
                 reset_workspace()
                 st.rerun()
-        speak_text_widget(st.session_state.last_ai_reply, t["speak_label"], tts_lang)
+
+        if st.session_state.tts_audio_url:
+            st.caption(t["speak_caption"])
+            st.audio(st.session_state.tts_audio_url, autoplay=True)
+
         if st.session_state.is_editing_text:
             edited_chat = st.text_area(t["edit_box_lbl"], value=st.session_state.source_text, height=80, key="edit_chat_area")
             if st.button(t["reprocess_btn"], key="reprocess_chat_btn"):
                 if edited_chat.strip():
                     with st.spinner(t["text_processing"]):
-                        db_ctx = build_db_context(db_client)
+                        db_ctx = build_db_context(db_client, user_id)
                         new_res = text_to_action_or_chat(ai_client, edited_chat.strip(), t["ai_lang_hint"], db_ctx)
                     st.session_state.source_text = edited_chat.strip()
                     st.session_state.is_editing_text = False
+                    st.session_state.tts_audio_url = ""
                     if new_res.get("intent") in ("add_schedule", "add_transaction"):
                         st.session_state.pending_action = new_res
                         st.session_state.last_ai_reply = ""
